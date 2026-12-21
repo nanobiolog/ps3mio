@@ -11,8 +11,8 @@ widget(container_z, {
   });
 
   widget(quad, {
-    color: [0.48, 0.36, 0.96];
-    alpha: 0.85 * iir(isNavFocused() + isHovered(), 6);
+    color: [0.64, 0.95, 1.0];
+    alpha: iir(isNavFocused() + isHovered(), 2);
   });
 
   widget(container_x, {
@@ -69,6 +69,7 @@ widget(container_z, {
 
       widget(label, {
         caption: $self.metadata.title;
+        color: select(isNavFocused() || isHovered(), 0.04, 1);
         size: 1.4em;
         ellipsize: true;
         filterConstraintX: true;
@@ -77,8 +78,9 @@ widget(container_z, {
       widget(label, {
         autohide: true;
         caption: $self.metadata.description;
+        color: select(isNavFocused() || isHovered(), 0.04, 1);
         size: 1.0em;
-        alpha: 0.6;
+        alpha: 0.82;
         ellipsize: true;
         filterConstraintX: true;
       });

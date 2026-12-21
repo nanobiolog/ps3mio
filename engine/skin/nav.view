@@ -8,12 +8,13 @@
 
     widget(image, {
       source: "skin://icons/m7_navhl.svg";
-      color: [0.48, 0.36, 0.96];
-      alpha: 0.76 * iir(isNavFocused() + isHovered(), 5) + 0.24 * ($self.model.metadata.nav == ID);
+      color: [0.64, 0.95, 1.0];
+      alpha: select(isNavFocused() || isHovered(), 1, 0.19 * ($self.model.metadata.nav == ID));
     });
 
     widget(label, {
       caption: LABEL;
+        color: select(isNavFocused() || isHovered(), 0.04, 1);
       font: "dataroot://res/fonts/ps3mio/title.ttf";
       align: center;
       size: 1.4em;

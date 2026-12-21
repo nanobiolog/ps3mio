@@ -1,0 +1,28 @@
+// The S flag only appears for moderate or severe Sex & Nudity.
+#define ParentalBadge() {
+  widget(container_y, {
+    hidden: isVoid($self.metadata.sexWarning);
+    filterConstraintY: true;
+    filterConstraintX: true;
+    padding: [0.7em, 0.7em, 0.7em, 0];
+    widget(container_x, {
+      height: 1.9em;
+      space(1);
+      widget(container_z, {
+        width: 1.9em;
+        widget(image, {
+          source: "skin://icons/m7_dot.svg";
+          color: [1, 0.65, 0.22];
+        });
+        widget(label, {
+          caption: "S";
+          align: center;
+          bold: true;
+          size: 1.25em;
+          color: 0.04;
+        });
+      });
+    });
+    space(1);
+  });
+}

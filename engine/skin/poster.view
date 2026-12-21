@@ -1,4 +1,5 @@
 #import "skin://theme.view"
+#import "skin://guide.view"
 
 // Poster card used in horizontal board rows
 widget(container_z, {
@@ -7,21 +8,23 @@ widget(container_z, {
 
   widget(image, {
     source: "skin://icons/m7_posterhl.svg";
-    color: [0.48, 0.36, 0.96];
-    alpha: iir(isNavFocused() + isHovered(), 6);
+    color: [0.64, 0.95, 1.0];
+    alpha: iir(isNavFocused() + isHovered(), 2);
   });
 
   widget(container_y, {
-    padding: [0.25em, 0.25em, 0.25em, 0.25em];
+    padding: [0.34em, 0.34em, 0.34em, 0.15em];
 
     widget(container_z, {
       width: 9em;
-      height: 13.5em;
+      height: 13.1em;
 
       widget(image, {
         source: $self.metadata.icon;
         cornerRadius: 14;
       });
+
+      ParentalBadge();
 
       // watch progress (Continue Watching): purple capsule along the bottom of the poster
       widget(container_y, {
@@ -63,7 +66,7 @@ widget(container_z, {
     });
 
     widget(dummy, {
-      height: 0.45em;
+      height: 0.2em;
     });
 
     widget(label, {
@@ -71,7 +74,8 @@ widget(container_z, {
       size: 1.1em;
       ellipsize: true;
       filterConstraintX: true;
-      alpha: 0.85;
+      align: center;
+      color: select(isNavFocused() || isHovered(), 0.05, 0.9);
     });
   });
 });

@@ -1342,7 +1342,7 @@ if s is not None and "M7CLOCK" not in s:
         warn("android_audio.c: delay marker not found (no M7CLOCK trace)")
 
 # ---- 15. UI font: the Arabic + English text font everywhere in the flat skin ----------------
-FONT_URL = "dataroot://res/fonts/ps3mio/text.ttf"
+FONT_URL = "skin://fonts/RobotoCondensed-Regular.ttf"
 flatdir = os.path.join(root, "glwskins", "flat")
 if fonts_dir and os.path.isdir(fonts_dir) and os.path.isdir(flatdir):
     pat = re.compile(r'skin://fonts/RobotoCondensed-(Regular|Light|Bold)\.ttf')
@@ -1653,6 +1653,8 @@ platform = "ps3"
 if "--platform" in sys.argv:
     platform = sys.argv[sys.argv.index("--platform") + 1]
 if platform == "ps3":
+    import ps3_playback
+    ps3_playback.apply(root)
     # Use the full framebuffer. Keep the user's manual display calibration.
     path = "src/ui/glw/glw_ps3.c"
     source = rd(path)
@@ -1666,7 +1668,7 @@ if platform == "ps3":
     source = rd(path)
     if not source or source.count("01.00") != 2:
         sys.exit("Unexpected base PARAM.SFO version")
-    wr(path, source.replace("01.00", "01.01"))
+    wr(path, source.replace("01.00", "01.02"))
 
 pj = os.path.join(root, "res", "stremio", "stremio.js")
 if os.path.exists(pj):

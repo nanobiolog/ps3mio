@@ -32,6 +32,7 @@ widget(container_x, {
           filterConstraintX: true;
 
           widget(image, {
+            hidden: isVoid($self.model.metadata.logo);
             source: $self.model.metadata.logo;
             height: 6em;
             aspectConstraint: true;
@@ -81,6 +82,28 @@ widget(container_x, {
                 caption: "IMDb " + $self.model.metadata.imdb;
               });
             });
+            widget(label, {
+              autohide: true;
+              caption: $self.model.metadata.certificate;
+              size: 1.2em;
+              bold: true;
+            });
+            widget(container_z, {
+              hidden: isVoid($self.model.metadata.sexWarning);
+              width: 1.9em;
+              height: 1.9em;
+              widget(image, {
+                source: "skin://icons/m7_dot.svg";
+                color: [1, 0.65, 0.22];
+              });
+              widget(label, {
+                caption: "S";
+                align: center;
+                color: 0.04;
+                size: 1.25em;
+                bold: true;
+              });
+            });
             space(1);
           });
 
@@ -91,7 +114,7 @@ widget(container_x, {
 
           widget(container_y, {
             margin: [0, 0.5em, 0, 0.5em];
-            SOFT_LABEL($self.model.metadata.description, 1.3em, 1, 7);
+            SOFT_LABEL($self.model.metadata.description, 1.22em, 1, 5);
           });
 
           widget(container_y, {
@@ -99,6 +122,16 @@ widget(container_x, {
             SOFT_LABEL($self.model.metadata.cast, 1.1em, 0.7, 2);
           });
         });
+      });
+
+      widget(label, {
+        autohide: true;
+        caption: $self.model.metadata.guide;
+        color: "#c1eaff";
+        margin: [0.5em, 0, 0.5em, 0.8em];
+        size: 1.08em;
+        filterConstraintX: true;
+        maxlines: 3;
       });
 
       cloner($self.model.nodes, loader, {

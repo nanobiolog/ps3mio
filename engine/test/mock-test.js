@@ -82,24 +82,26 @@ var db = {
     { id: 'tt2:1:1', season: 1, episode: 1, title: 'Pilot', released: '2020-01-01T00:00:00Z' },
     { id: 'tt2:1:2', season: 1, episode: 2, title: 'Two' }, { id: 'tt2:0:1', season: 0, episode: 1, title: 'Special' } ] } },
   'https://torrentio.example/cfg/stream/movie/tt1.json': { streams: [
-    { name: 'Torrentio\n4k', title: 'Heat.2160p.mkv\n\uD83D\uDC64 55 \uD83D\uDCBE 12 GB \u2699\uFE0F ThePirateBay', infoHash: 'abcdef0123456789abcdef0123456789abcdef01', fileIdx: 2, sources: ['tracker:udp://t1:80', 'dht:abc'] },
-    { name: 'DirectHTTP', title: 'file', url: 'https://cdn.example/heat.mp4', subtitles: [{ lang: 'eng', url: 'https://s/x.srt' }, { lang: 'ara', url: 'https://s/a.srt' }] },
+    { name: 'Torrentio\n1080p', title: 'Heat.1080p.x264.mkv\n\uD83D\uDC64 55 \uD83D\uDCBE 12 GB \u2699\uFE0F ThePirateBay', infoHash: 'abcdef0123456789abcdef0123456789abcdef01', fileIdx: 2, sources: ['tracker:udp://t1:80', 'dht:abc'] },
+    { name: 'DirectHTTP', title: '1080p H.264', url: 'https://cdn.example/heat.mp4', subtitles: [{ lang: 'eng', url: 'https://s/x.srt' }, { lang: 'ara', url: 'https://s/a.srt' }] },
     { name: 'YT', ytId: 'abc' },
     { name: 'MediaFusion\n1080p', title: '\uD83D\uDCC2 Movie.2020.1080p.BluRay.x265-GRP\n\uD83D\uDCBF BluRay | \uD83C\uDF9E HEVC\n\uD83D\uDCBE 2.4 GB | \uD83D\uDC64 87', infoHash: 'fedcba9876543210fedcba9876543210fedcba98' },
     { name: 'Other', title: 'Plain.Name.720p.x264.mkv', seeders: 12, behaviorHints: { videoSize: 1500000000, filename: 'Plain.Name.720p.x264.mkv' }, infoHash: '0123456789abcdef0123456789abcdef01234567' } ] },
-  'https://torrentio.example/cfg/stream/series/tt2:1:1.json': { streams: [{ name: 'T', url: 'https://cdn/e1.mkv' }, { name: 'Pack\n1080p', title: 'Show.Season.1.Pack\n\uD83D\uDC64 9 \uD83D\uDCBE 30 GB', infoHash: '1111111111111111111111111111111111111111' }] },
+  'https://torrentio.example/cfg/stream/series/tt2:1:1.json': { streams: [{ name: 'T 1080p AVC', url: 'https://cdn/e1.mkv' }, { name: 'Pack\n1080p', title: 'Show.Season.1.Pack.x264\n\uD83D\uDC64 9 \uD83D\uDCBE 30 GB', infoHash: '1111111111111111111111111111111111111111' }] },
   'https://subs.example/subtitles/movie/tt1.json': { subtitles: [{ id: 1, lang: 'ara', url: 'https://s/a.srt' }, { id: 2, lang: 'eng', url: 'https://s/e.srt' }] },
   'https://subs.example/subtitles/series/tt2:1:1.json': { subtitles: [] }
 };
 
+var guide = '00000000132432TR 18+    ' + '00000000221111TR 7+     ';
 var store = {};
 var sandbox = {
   console: console, JSON: JSON, Date: Date, parseInt: parseInt, parseFloat: parseFloat, isNaN: isNaN,
   encodeURIComponent: encodeURIComponent, decodeURIComponent: decodeURIComponent, String: String,
   Math: Math, setTimeout: function (fn) { sandbox._timers.push(fn); }, _timers: [],
-  Plugin: { path: '/p/' },
+  Plugin: { path: '/p/' }, Core: { storagePath: '/settings' },
   require: function (n) {
     switch (n) {
+      case 'fs': return { readFileSync: function () { return guide; } };
       case 'movian/page': return { Route: function (re, cb) { routes.push({ re: new RegExp(re), cb: cb }); },
         Searcher: function (t, i, cb) { searchers.push(cb); } };
       case 'movian/http': return { request: function (url, ctrl) {
@@ -218,27 +220,31 @@ assert(ep.items.filter(function (i) { return i.md && i.md.watched === 1; }).leng
 assert(ep.items.filter(function (i) { return /stremio:streams:series:tt2%3A1%3A1:/.test(i.url || ''); }).length === 1, 'episode entries use video id');
 
 // --- streams (direct-to-player + logo/backdrop/settings for the player)
-function codecCheck(str) {
-  var r = [['x265', /(x\.?265|h\.?265|hevc)/i], ['x264', /(x\.?264|h\.?264|avc)/i]];
-  for (var i = 0; i < r.length; i++) if (r[i][1].test(str)) return r[i][0];
-  return '';
-}
 failNext = 2;
 var stRetry = open('stremio:streams:movie:tt1:Heat');
-assert(failNext === 0 && stRetry.items.filter(function (i) { return /^videoparams:/.test(i.url || ''); }).length === 4, 'connection reset by peer: the request is retried and the streams still load');
+assert(failNext === 0 && stRetry.items.filter(function (i) { return /^videoparams:/.test(i.url || ''); }).length === 2, 'connection reset by peer: the request is retried and the streams still load');
 var st1 = open('stremio:streams:movie:tt1:Heat');
 var vids = st1.items.filter(function (i) { return /^videoparams:/.test(i.url || ''); });
-assert(vids.length === 4 && vids[0].type === 'video', 'torrent + direct streams are video items (YouTube-only stream hidden)');
+assert(vids.length === 2 && vids[0].type === 'video', 'torrent + direct streams are video items (YouTube-only stream hidden)');
 var vpT = JSON.parse(vids[0].url.substr(12));
 assert(/^torrent:video:magnet:\?xt=urn:btih:abcdef/.test(vpT.sources[0].url) && /m7idx=2/.test(vpT.sources[0].url), 'torrent source with fileIdx');
-assert(vids[0].md.title === '[4k] Heat.2160p.mkv', 'row title is quality + file name only');
-assert(vids[0].md.description === 'Seeders: 55   |   12 GB', 'line under the title: seeders | size (no codec in this name)');
-assert(codecCheck('Movie.2020.1080p.BluRay.x265-GRP.mkv') === 'x265' && codecCheck('Movie.H.264.mp4') === 'x264' && codecCheck('Movie.HEVC.mkv') === 'x265' && codecCheck('plain.mkv') === '', 'codec detection');
-assert(vids[0].md.title.indexOf('Seeds') < 0, 'title no longer repeats the seeders line');
-var descOf = function (re) { var m = vids.filter(function (v) { return re.test((v.md || {}).title || ''); })[0]; return m && m.md.description; };
-assert(descOf(/Heat\.2160p/) === 'Seeders: 55   |   12 GB', 'stream line: seeds | size (no codec in the name)');
-assert(descOf(/Movie\.2020/) === 'x265   |   Seeders: 87   |   2.4 GB', 'stream line: codec | seeds | size (MediaFusion style text)');
-assert(descOf(/Plain\.Name/) === 'x264   |   Seeders: 12   |   1.40 GB', 'stream line from addon fields (seeders, videoSize)');
+assert(vids[0].md.title === '[1080p] Heat.1080p.x264.mkv', 'release name remains visible');
+assert(vids[0].md.description === '1080p  •  H.264   |   Seeders: 55   |   12 GB', 'codec and size');
+assert(!vids.some(function(v){return /x265|720p/.test(v.md.title);}), 'HEVC and 720p hidden');
+assert(mv.metadata.sexWarning === 1 && mv.metadata.certificate === 'TR 18+' && /Orta/.test(mv.metadata.guide), 'Moderate triggers S and displays certificate');
+assert(!raw(se.metadata).sexWarning && /Hafif/.test(se.metadata.guide), 'Mild never triggers S');
+var streamURL = 'https://torrentio.example/cfg/stream/movie/tt1.json';
+var originalStreams = db[streamURL];
+var blocked = ['1080p HEVC', '4K x264', '1080p AV1', '720p H264', '1080p', 'x264', '1080p x264 HEVC',
+ '1080i AVC', '1080p x264 10-bit', '1080p60 H264', '1080p H.264 60 fps', '2160p H.264', '1080p AVC HDR10'];
+db[streamURL] = {streams: blocked.map(function(name){return {title:name,url:'https://cdn.example/test'};})};
+var none = open('stremio:streams:movie:tt1:Heat');
+assert(none.items.length === 0 && /1080p H.264/.test(none.metadata.notice), 'all incompatible or unknown releases hidden');
+store.cfg_maxStreams='1';
+db[streamURL].streams.push({name:'Movie',behaviorHints:{filename:'film_1080p_AVC.mkv'},url:'https://cdn.example/good'});
+assert(open('stremio:streams:movie:tt1:Heat').items.some(function(v){ return /cdn.example\/good/.test(v.url); }), 'filter before cap and recognize underscore tags');
+store.cfg_maxStreams='60';
+db[streamURL] = originalStreams;
 var subUrls = JSON.parse(vids[1].url.substr(12)).subtitles.map(function (x) { return x.url; });
 assert(subUrls.indexOf('https://s/a.srt') >= 0 && subUrls.length === subUrls.filter(function (u, i) { return subUrls.indexOf(u) === i; }).length, 'subtitle URLs are unique');
 var vpp = JSON.parse(vids[1].url.substr(12));
@@ -289,7 +295,7 @@ store.cfg_subLang = 'eng';
 assert(set2.items.some(function (i) { return /Preferred subtitles language:/.test((i.md || {}).title || '') && /pick:subLang/.test(i.url || ''); }), 'language settings open a list');
 var vers = open('stremio:settings');
 assert(vers.items[vers.items.length - 1].md.title === 'made by Akram AHED   |   Github: akram-vzx', 'credit line is the last line of the settings');
-assert(vers.items.some(function (i) { return /Stremio v0\.9\.7/.test((i.md || {}).title || ''); }), 'version shown in settings');
+assert(vers.items.some(function (i) { return /Stremio v0\.9\.8/.test((i.md || {}).title || ''); }), 'version shown in settings');
 var rf = open('stremio:refresh');
 assert(rf.redirected === 'stremio:start', 'refresh returns to board');
 var lo = open('stremio:logout');

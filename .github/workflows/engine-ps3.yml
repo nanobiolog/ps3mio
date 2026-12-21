@@ -2,7 +2,7 @@
 name: Engine - PS3 PKG
 on:
   push:
-    branches: [main, stremio-ps3]
+    branches: [main, stremio-ps3, stremio-098]
     paths: ['engine/**', '.github/workflows/engine-ps3.yml']
   workflow_dispatch:
 permissions:
@@ -26,7 +26,7 @@ jobs:
       - name: Host packages
         run: |
           sudo sed -i "s/azure.archive.ubuntu.com/archive.ubuntu.com/g" /etc/apt/apt-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true; sudo apt-get -o Acquire::Retries=5 update
-          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends build-essential curl tar python3 libglib2.0-bin zip unzip git xz-utils
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends build-essential curl tar python3 libglib2.0-bin zip unzip git xz-utils imagemagick
 
       - name: Get PS3-Movian-Next source
         run: |
@@ -97,19 +97,23 @@ jobs:
           echo "--- Makefile"; grep -n "CONFIG_LIBNTFS" Makefile | head
           echo "--- ntfs lines in config.h and fileaccess.c"; grep -n -i "ntfs" src/config.h src/fileaccess/fileaccess.c || true
 
+      - name: Lay out XMB icon
+        run: convert engine/icons/ic_launcher_xhdpi.png -background none -gravity center -extent 320x176 PNG32:xmb.png
+
       - name: Build
         working-directory: next
-        run: make -j"$(nproc)" all APPNAMEUSER=Stremio PKGNAME=Stremio APPID=PS3M00001 ICON0="$GITHUB_WORKSPACE/engine/icons/ic_launcher_xxhdpi.png"
+        run: make -j"$(nproc)" all APPNAMEUSER=Stremio PKGNAME=Stremio APPID=PS3M00001 ICON0="$GITHUB_WORKSPACE/xmb.png"
 
       - name: Collect
         run: |
           mkdir -p out
-          cp next/build/Stremio-????????_??????.pkg out/Stremio-0.9.7.pkg
+          cp next/build/Stremio-????????_??????.pkg out/Stremio-0.9.8.pkg
           cp next/build/PARAM.SFO out/
-          cmp next/build/pkg/ICON0.PNG engine/icons/ic_launcher_xxhdpi.png
+          cmp next/build/pkg/ICON0.PNG xmb.png
+          cp xmb.png out/ICON0.PNG
           test -s next/build/pkg/USRDIR/EBOOT.BIN
           cd out
-          sha256sum Stremio-0.9.7.pkg > SHA256SUMS
+          sha256sum Stremio-0.9.8.pkg > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:

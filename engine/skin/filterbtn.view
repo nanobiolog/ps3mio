@@ -7,12 +7,13 @@ widget(container_z, {
   onEvent(activate, navOpen($self.url));
 
   widget(quad, {
-    color: [0.48, 0.36, 0.96];
-    alpha: 0.19 + 0.81 * iir(isNavFocused() + isHovered(), 6);
+    color: [0.64, 0.95, 1.0];
+    alpha: 0.12 + 0.88 * iir(isNavFocused() + isHovered(), 2);
   });
 
   widget(label, {
     caption: $self.title;
+        color: select(isNavFocused() || isHovered(), 0.04, 1);
     size: 1.12em;
     ellipsize: true;
     margin: [0.45em, 0, 0.45em, 0];

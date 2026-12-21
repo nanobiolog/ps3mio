@@ -7,3 +7,4 @@ local.properties
 engine/dist/logo.png
 engine/dist/plugins-v1.json
 engine/plugin/stremio.js
+engine/__pycache__/
