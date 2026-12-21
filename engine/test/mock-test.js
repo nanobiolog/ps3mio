@@ -179,6 +179,23 @@ var dg = open('stremio:discover:0:0:1');
 assert(dg.items.some(function (i) { return /tt9/.test(i.url || ''); }), 'genre results fetched');
 assert(open('stremio:discover').redirected === 'stremio:discover:0:0:0', 'discover redirect');
 
+var catalog = 'https://v3-cinemeta.strem.io/catalog/movie/top/';
+db[catalog + 'skip=1.json'] = {metas: [null, {}, {id: 'tt1'}, {id: 'tt7', name: 'New', genres: 'Drama'}]};
+ds.asyncPaginator();
+assert(ds.more && ds.items.length === 2 && ds.items[1].url === 'stremio:meta:movie:tt7', 'overlapping pages skip invalid rows and duplicates');
+db[catalog + 'skip=5.json'] = db[catalog + 'skip=1.json'];
+ds.asyncPaginator();
+assert(!ds.more && ds.items.length === 2, 'raw offset advances and repeated pages stop');
+var calls = fetched.length;
+ds.asyncPaginator();
+assert(calls === fetched.length, 'late pagination events do not fetch again');
+db[catalog + 'genre=Drama.json'] = {metas: []};
+var empty = open('stremio:discover:0:0:2');
+assert(!empty.loading && !empty.more && empty.metadata.notice === 'No results', 'empty catalog explains missing posters');
+db[catalog + 'genre=Drama.json'] = {metas: {}};
+var bad = open('stremio:discover:0:0:2');
+assert(!bad.loading && !bad.more && /Network error/.test(bad.metadata.notice), 'malformed catalog leaves filters available');
+
 // --- search
 var sb = open('stremio:searchbox');
 assert(sb.type === 'slist' && sb.items[0].url === 'stremio:dosearch', 'search box page');
@@ -272,7 +289,7 @@ store.cfg_subLang = 'eng';
 assert(set2.items.some(function (i) { return /Preferred subtitles language:/.test((i.md || {}).title || '') && /pick:subLang/.test(i.url || ''); }), 'language settings open a list');
 var vers = open('stremio:settings');
 assert(vers.items[vers.items.length - 1].md.title === 'made by Akram AHED   |   Github: akram-vzx', 'credit line is the last line of the settings');
-assert(vers.items.some(function (i) { return /ps3mio v0\.9\.6/.test((i.md || {}).title || ''); }), 'version shown in settings');
+assert(vers.items.some(function (i) { return /Stremio v0\.9\.7/.test((i.md || {}).title || ''); }), 'version shown in settings');
 var rf = open('stremio:refresh');
 assert(rf.redirected === 'stremio:start', 'refresh returns to board');
 var lo = open('stremio:logout');

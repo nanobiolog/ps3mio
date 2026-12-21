@@ -708,7 +708,7 @@ if s is not None and "ps3mio_vtt_convert" not in s:
 # ---- 10. Android: MediaFormat.getInteger crashed when a key is missing (NullPointerException) ---
 jf = os.path.join(root, "src/arch/android/android_video_codec.c")
 if os.path.exists(jf):
-    s = rd("src/arch/android/android_video_codec.c")
+    s = rd("src/arch/android/android_video_codec.c") if os.path.exists(os.path.join(root, "src/arch/android/android_video_codec.c")) else None
     if s is not None and "containsKey" not in s:
         m = re.search(r'static int\s*\ngetInteger\(JNIEnv \*env, jobject obj, const char \*name\)\s*\n\{.*?\n\}\n', s, re.S)
         if m:
@@ -1162,7 +1162,7 @@ if fonts_dir and os.path.isdir(fonts_dir):
             warn("Makefile: BUNDLES marker not found (ps3mio fonts not bundled)")
     s = rd("src/text/freetype.c")
     if s is not None and "ps3mio/text.ttf" not in s:
-        m = re.search(r'  freetype_load_default_font\(url, 0\);\n', s)
+        m = re.search(r'  freetype_load_default_font\(url, (?:0|102)\);\n', s)
         if m:
             add = """
   /* ps3mio: Arabic + English text font. Loaded last with prio 0 so it is searched first;
@@ -1296,7 +1296,7 @@ if s is not None and "M7BUF-trace" not in s:
     else:
         warn("media_queue.c: trace marker not found")
 
-s = rd("src/arch/android/android_video_codec.c")
+s = rd("src/arch/android/android_video_codec.c") if os.path.exists(os.path.join(root, "src/arch/android/android_video_codec.c")) else None
 if s is not None and "M7SYNC" not in s:
     old = "    int64_t wt =  fi.fi_pts + rtd;\n    static int64_t ptsdelta;\n"
     if old in s:
@@ -1323,7 +1323,7 @@ if s is not None and "M7SYNC" not in s:
     else:
         warn("android_video_codec.c: schedule marker not found (no M7SYNC trace)")
 
-s = rd("src/arch/android/android_audio.c")
+s = rd("src/arch/android/android_audio.c") if os.path.exists(os.path.join(root, "src/arch/android/android_audio.c")) else None
 if s is not None and "M7CLOCK" not in s:
     old = "  d->ad.ad_delay = audio_delay_samples * 1000000LL / d->ad.ad_out_sample_rate;\n"
     if old in s:
@@ -1366,7 +1366,7 @@ else:
 # SurfaceFlinger presents a frame immediately when its release time is more than ~1 s in the
 # future. A decoder that got ahead (frames dropped while the audio clock starts) then ran away at
 # 3-4x speed, because every later frame was "too far ahead" and was shown at once.
-s = rd("src/arch/android/android_video_codec.c")
+s = rd("src/arch/android/android_video_codec.c") if os.path.exists(os.path.join(root, "src/arch/android/android_video_codec.c")) else None
 if s is not None and "M7LEAD" not in s:
     old = "    int64_t wt =  fi.fi_pts + rtd;\n    static int64_t ptsdelta;\n"
     if old in s:
@@ -1652,6 +1652,22 @@ BE_REGISTER(m7io);
 platform = "ps3"
 if "--platform" in sys.argv:
     platform = sys.argv[sys.argv.index("--platform") + 1]
+if platform == "ps3":
+    # Use the full framebuffer. Keep the user's manual display calibration.
+    path = "src/ui/glw/glw_ps3.c"
+    source = rd(path)
+    marker = "GLW_INIT_OVERSCAN |"
+    if not source or source.count(marker) != 1:
+        sys.exit("Unexpected PS3 display initialization")
+    wr(path, source.replace(marker, "/* Stremio: no automatic TV inset */"))
+
+    # Preserve the installed title ID, but advance both XMB version fields.
+    path = "support/sfo.xml"
+    source = rd(path)
+    if not source or source.count("01.00") != 2:
+        sys.exit("Unexpected base PARAM.SFO version")
+    wr(path, source.replace("01.00", "01.01"))
+
 pj = os.path.join(root, "res", "stremio", "stremio.js")
 if os.path.exists(pj):
     t = open(pj, encoding="utf-8").read()

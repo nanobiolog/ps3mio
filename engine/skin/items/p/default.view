@@ -8,12 +8,12 @@ widget(container_y, {
   widget(container_z, {
     widget(image, {
       source: "skin://icons/m7_posterhl.svg";
-      color: [0.48, 0.36, 0.96];
+      color: [0.61, 0.48, 1.0];
       alpha: iir(isNavFocused() + isHovered(), 6);
     });
 
     widget(image, {
-      margin: 0.2em;
+      margin: 0.28em;
       aspectConstraint: true;
       cornerRadius: 14;
       source: $self.metadata.icon ?? "skin://icons/ic_help_48px.svg";
@@ -21,7 +21,7 @@ widget(container_y, {
   });
 
   widget(dummy, {
-    height: 0.35em;
+    height: 0.18em;
   });
 
   widget(label, {
@@ -29,7 +29,9 @@ widget(container_y, {
     ellipsize: true;
     align: center;
     size: 1.1em;
-    alpha: 0.85;
+    alpha: 0.78 + 0.22 * isNavFocused();
+    font: "dataroot://res/fonts/ps3mio/title.ttf";
+    filterConstraintX: true;
     padding: [0.15em, 0.1em];
   });
 });

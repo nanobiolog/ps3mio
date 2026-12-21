@@ -13,8 +13,8 @@
   var popup = require('native/popup');
 
   var PFX = 'stremio:';
-  var UA = 'ps3mio/0.3 (Stremio client)';
-  var VERSION = 'v0.9.6';
+  var UA = 'Stremio/0.9.7 (PS3 community client)';
+  var VERSION = 'v0.9.7';
   var PLATFORM = 'ps3';   // the build patch sets 'android' for the Android test build
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
@@ -331,7 +331,7 @@
     var md = { title: metaTitle(m), icon: posterUrl(img(m.poster || m.logo)) };
     var d = [];
     if (m.imdbRating) { md.rating = Math.round(parseFloat(m.imdbRating) * 10); d.push('IMDb ' + m.imdbRating); }
-    if (m.genres && m.genres.length) d.push(clean(m.genres.join(', ')));
+    if (Array.isArray(m.genres) && m.genres.length) d.push(clean(m.genres.join(', ')));
     if (m.description) d.push(clean(m.description));
     md.description = d.join('\n');
     return pg.appendItem(PFX + 'meta:' + type + ':' + enc(m.id), 'directory', md);
@@ -396,7 +396,7 @@
     if (m.runtime) head.push(clean(m.runtime));
     if (m.imdbRating) head.push('IMDb ' + m.imdbRating);
     if (head.length) d.push(head.join('  -  '));
-    if (m.genres && m.genres.length) d.push(clean(m.genres.join(', ')));
+    if (Array.isArray(m.genres) && m.genres.length) d.push(clean(m.genres.join(', ')));
     if (m.description) d.push(clean(m.description));
     if (m.director && m.director.length) d.push(T('director') + ': ' + clean([].concat(m.director).join(', ')));
     if (m.cast && m.cast.length) d.push(T('cast') + ': ' + clean(m.cast.slice(0, 8).join(', ')));
@@ -725,6 +725,7 @@
 
   function setFilter(pg, id, title, url) {
     var f = pg.model.filters[id];
+    f.weight = id === 'f1' ? 2 : 1;
     f.title = title;
     f.url = url;
   }
@@ -749,7 +750,7 @@
   // Board (home): Continue Watching + one row per addon catalog
   // ------------------------------------------------------------------
   new page.Route('^stremio:start$', function (pg) {
-    setNav(pg, 'sboard', 'board', 'ps3mio');
+    setNav(pg, 'sboard', 'board', 'Stremio');
     pg.loading = true;
     if (st.authKey) {
       var last = parseInt(st.syncedAt || '0', 10);
@@ -797,22 +798,36 @@
   function fillGrid(pg, a, c, genre) {
     var info = catInfo(c);
     var skip = 0;
-    var canSkip = !!info.sup.skip;
+    var canSkip = !!info.sup.skip || !!info.req.skip;
+    var seen = Object.create(null);
+    var finished = false;
     pg.loading = true;
     function load() {
+      if (finished) return;
       var extra = {};
       if (genre) extra.genre = genre;
-      if (skip) extra.skip = skip;
+      if (skip || info.req.skip) extra.skip = skip;
       var r = fetchJSON(catUrl(a, c, extra), { cache: 120 });
-      pg.loading = false;
-      if (!r || !r.metas) {
+      var added = 0;
+      if (!r || !Array.isArray(r.metas)) {
         if (!skip) pg.metadata.notice = T('net_error') + (lastErr ? ': ' + lastErr : '');
-        pg.haveMore(false);
-        return;
+      } else {
+        r.metas.forEach(function (m) {
+          if (!m || !m.id) return;
+          var key = (m.type || c.type) + ':' + m.id;
+          if (seen[key]) return;
+          seen[key] = true;
+          appendMeta(pg, m, c.type);
+          added++;
+        });
+        if (!skip && !added) pg.metadata.notice = T('no_results');
+        // Offsets count raw results, including overlapping pages.
+        skip += r.metas.length;
       }
-      r.metas.forEach(function (m) { appendMeta(pg, m, c.type); });
-      skip += r.metas.length;
-      pg.haveMore(canSkip && r.metas.length > 0);
+      // Some addons ignore skip and repeat page one indefinitely.
+      finished = !canSkip || !added;
+      pg.loading = false;
+      pg.haveMore(!finished);
     }
     pg.asyncPaginator = load;
     load();
@@ -1122,7 +1137,7 @@
       pg.appendItem(PFX + 'settings', 'directory', { title: b[0], description: b[1] });
     });
     pg.appendPassiveItem('separator', '', { title: T('Info') });
-    pg.appendItem(PFX + 'settings', 'directory', { title: 'ps3mio ' + VERSION + '  -  Stremio client' });
+    pg.appendItem(PFX + 'settings', 'directory', { title: 'Stremio ' + VERSION + '  -  Community build' });
     pg.appendItem(PFX + 'settings', 'directory', { title: 'made by Akram AHED   |   Github: akram-vzx' });
   });
 

@@ -1,17 +1,12 @@
-# Engine track: PS3 PKG built from Cruslan/PS3-Movian-Next (modern PSL1GHT v2 + FFmpeg)
-# with the ps3mio patch + built-in Stremio plugin. Same engine/player as the Android engine build.
-# Very long (FFmpeg is compiled for the Cell CPU).
-# Runs on every push that touches engine/ (or manually). The PKG files are published as a GitHub
-# Release named by engine/RELEASE (for example v1.0). A release that already exists is left alone:
-# edit engine/RELEASE (v1.1, ...) to publish a new one.
+# Build an installable PS3 update without publishing a release.
 name: Engine - PS3 PKG
 on:
   push:
-    branches: [main, master]
+    branches: [main, stremio-ps3]
     paths: ['engine/**', '.github/workflows/engine-ps3.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   ps3:
     runs-on: ubuntu-24.04  # the downloaded ppu-gcc needs glibc 2.38 or newer (22.04 has 2.35)
@@ -36,7 +31,10 @@ jobs:
       - name: Get PS3-Movian-Next source
         run: |
           git config --global url.https://github.com/.insteadOf git://github.com/
-          git clone --recursive --depth 1 https://github.com/Cruslan/PS3-Movian-Next.git next
+          git init next
+          git -C next fetch --depth 1 https://github.com/Cruslan/PS3-Movian-Next.git 8725d885974269808401407debf9a7fff24d77d5
+          git -C next checkout --detach FETCH_HEAD
+          git -C next submodule update --init --recursive
 
       - name: Apply ps3mio patch
         run: python3 engine/ps3mio_patch.py next --plugin engine/plugin --skin engine/skin --platform ps3
@@ -101,37 +99,20 @@ jobs:
 
       - name: Build
         working-directory: next
-        run: make -j"$(nproc)" all APPNAMEUSER=ps3mio PKGNAME=ps3mio APPID=PS3M00001
+        run: make -j"$(nproc)" all APPNAMEUSER=Stremio PKGNAME=Stremio APPID=PS3M00001 ICON0="$GITHUB_WORKSPACE/engine/icons/ic_launcher_xxhdpi.png"
 
       - name: Collect
         run: |
           mkdir -p out
-          # the build names the package with a time stamp (ps3mio-YYYYMMDD_HHMMSS.pkg)
-          for f in next/build/*.pkg; do
-            [ -f "$f" ] || continue
-            case "$f" in
-              *geohot*) ;;   # the geohot variant is not published
-              *) cp "$f" out/ps3mio.pkg ;;
-            esac
-          done
-          ls -la out
-          test -f out/ps3mio.pkg || ls -R next/build | head -50
+          cp next/build/Stremio-????????_??????.pkg out/Stremio-0.9.7.pkg
+          cp next/build/PARAM.SFO out/
+          cmp next/build/pkg/ICON0.PNG engine/icons/ic_launcher_xxhdpi.png
+          test -s next/build/pkg/USRDIR/EBOOT.BIN
+          cd out
+          sha256sum Stremio-0.9.7.pkg > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ps3mio-engine-ps3
+          name: Stremio-PS3
           path: out
-
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          TAG=$(tr -d ' \r\n' < engine/RELEASE)
-          test -f out/ps3mio.pkg || { echo "ps3mio.pkg was not built"; exit 1; }
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists - edit engine/RELEASE to publish a new one."
-          else
-            gh release create "$TAG" out/ps3mio.pkg \
-              --target "$GITHUB_SHA" --latest --title "ps3mio $TAG" --notes-file engine/RELEASE_NOTES.md
-          fi
+          if-no-files-found: error

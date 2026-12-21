@@ -9,7 +9,7 @@
     widget(image, {
       source: "skin://icons/m7_navhl.svg";
       color: [0.48, 0.36, 0.96];
-      alpha: 0.85 * iir(isNavFocused() + isHovered(), 6) + 0.3 * ($self.model.metadata.nav == ID);
+      alpha: 0.76 * iir(isNavFocused() + isHovered(), 5) + 0.24 * ($self.model.metadata.nav == ID);
     });
 
     widget(label, {
@@ -37,12 +37,18 @@
 
       widget(image, {
         source: "skin://logo.png";
-        height: 4em;
+        height: 3.4em;
         aspectConstraint: true;
         align: center;
       });
+      widget(label, {
+        caption: "Stremio";
+        font: "dataroot://res/fonts/ps3mio/title.ttf";
+        align: center;
+        size: 1.65em;
+      });
       widget(dummy, {
-        height: 1em;
+        height: 1.1em;
       });
 
       StremioNavItem("Board", "stremio:start", "board");
