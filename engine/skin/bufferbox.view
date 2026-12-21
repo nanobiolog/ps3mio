@@ -41,7 +41,7 @@
         size: 1.6em;
         shadow: true;
         // the number counts up smoothly: fast at first, slowing down (about 1 s for a 10 point gap, ~2 s for 100)
-        caption: "Buffering " + fmt("%d", iir(PCT, 24) * 100 + 0.5) + "%";
+        caption: ($core.stremio.ui.bufferingPrefix ?? "Önbelleğe alınıyor ") + fmt("%d", iir(PCT, 24) * 100 + 0.5) + "%";
       });
 
       space(1);

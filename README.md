@@ -32,11 +32,11 @@
   </p>
 </div>
 
-## PS3 update 0.9.8
+## PS3 update 0.9.9
 
-The XMB shows **Stremio**. This unofficial update uses the same title ID as ps3mio, `PS3M00001`, and raises the package version to `01.02`. Leave the existing installation in place.
+The XMB shows **Stremio**. This unofficial update uses the same title ID as ps3mio, `PS3M00001`, and raises the package version to `01.03`. Leave the existing installation in place.
 
-1. Copy `Stremio-0.9.8.pkg` to `/dev_hdd0/packages/`.
+1. Copy `Stremio-0.9.9.pkg` to `/dev_hdd0/packages/`.
 2. Open **Game → Package Manager → Install Package Files → PS3 System Storage** and select the package.
 3. Open **Stremio** and select **Discover**. Use Left and Right to choose a filter and X to cycle it. Press Down to browse the posters and X to open a title. Press Up from the first row to return to the filters.
 
@@ -44,7 +44,7 @@ Discover and Library use six columns on widescreen displays and four on 4:3 disp
 
 ### Playback
 
-Only sources labeled both 1080p and H.264, x264 or AVC are shown. Unlabeled streams are hidden. The PS3 player checks the actual video again before playback and blocks incompatible codecs, profiles, interlaced video and frame rates over 30 fps. Encodes cropped from 1920×1080 for widescreen movies can still play. The default video buffer is 12 MiB with a 16 MiB ceiling. On a Cell video decoder timeout the app attempts to return to XMB. These precautions cannot guarantee recovery from a console lockup.
+Only sources labeled both 1080p and H.264, x264 or AVC are shown. Unlabeled streams are hidden. The PS3 player checks the actual video again before playback and blocks incompatible codecs, profiles, interlaced video and frame rates over 30 fps. Encodes cropped from 1920×1080 for widescreen movies can still play. The default video buffer is 6 MiB (range 4–8 MiB, 5 s pre-buffer) with reduced PS3 TLSF / thread-stack / torrent piece memory footprints to preserve GameOS RAM under HEN. On a Cell video decoder timeout the app attempts to return to XMB. These precautions cannot guarantee recovery from a console lockup.
 
 ### Turkish metadata and subtitles
 

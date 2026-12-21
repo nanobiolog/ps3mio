@@ -52,12 +52,12 @@
         height: 1.1em;
       });
 
-      StremioNavItem("Board", "stremio:start", "board");
-      StremioNavItem("Discover", "stremio:discover", "discover");
-      StremioNavItem("Library", "stremio:library", "library");
-      StremioNavItem("Search", "stremio:searchbox", "search");
-      StremioNavItem("Addons", "stremio:addons", "addons");
-      StremioNavItem("Settings", "stremio:settings", "settings");
+      StremioNavItem($core.stremio.ui.navBoard ?? "Ana Sayfa", "stremio:start", "board");
+      StremioNavItem($core.stremio.ui.navDiscover ?? "Keşfet", "stremio:discover", "discover");
+      StremioNavItem($core.stremio.ui.navLibrary ?? "Kütüphane", "stremio:library", "library");
+      StremioNavItem($core.stremio.ui.navSearch ?? "Ara", "stremio:searchbox", "search");
+      StremioNavItem($core.stremio.ui.navAddons ?? "Eklentiler", "stremio:addons", "addons");
+      StremioNavItem($core.stremio.ui.navSettings ?? "Ayarlar", "stremio:settings", "settings");
 
       space(1);
     });

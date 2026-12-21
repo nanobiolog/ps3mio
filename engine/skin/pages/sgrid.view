@@ -19,7 +19,9 @@ widget(container_x, {
       });
       space(1);
       widget(label, {
-        caption: select($self.model.metadata.nav == "discover", "Down to browse    X to select", "X to select");
+        caption: select($self.model.metadata.nav == "discover",
+                        $core.stremio.ui.gridBrowse ?? "Gezinmek için Aşağı    Seçmek için X",
+                        $core.stremio.ui.gridSelect ?? "Seçmek için X");
         alpha: 0.72;
         size: 1em;
       });

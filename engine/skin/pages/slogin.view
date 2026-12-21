@@ -19,7 +19,7 @@ widget(container_z, {
       font: "dataroot://res/fonts/ps3mio/title.ttf";
       size: 3em;
       color: [0.48, 0.36, 0.96];
-      caption: "On your Phone or PC open:";
+      caption: $core.stremio.ui.loginPrompt1 ?? "Telefonunuzdan veya PC'den açın:";
     });
 
     // QR code in a white rounded square, the Stremio logo in the middle
@@ -58,7 +58,7 @@ widget(container_z, {
       font: "dataroot://res/fonts/ps3mio/title.ttf";
       size: 2.6em;
       color: [0.48, 0.36, 0.96];
-      caption: "or type:";
+      caption: $core.stremio.ui.loginPrompt2 ?? "veya yazın:";
     });
 
     widget(label, {

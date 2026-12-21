@@ -11,10 +11,14 @@
   var store = require('movian/store');
   var service = require('movian/service');
   var popup = require('native/popup');
+  var prop = null;
+  try { prop = require('movian/prop'); } catch (e) {}
+  var videoscrobbler = null;
+  try { videoscrobbler = require('movian/videoscrobbler'); } catch (e) {}
 
   var PFX = 'stremio:';
-  var UA = 'Stremio/0.9.8 (PS3 community client)';
-  var VERSION = 'v0.9.8';
+  var UA = 'Stremio/0.9.9 (PS3 community client)';
+  var VERSION = 'v0.9.9';
   var PLATFORM = 'ps3';   // the build patch sets 'android' for the Android test build
   var CINEMETA = 'https://v3-cinemeta.strem.io/manifest.json';
   var SYNC_EVERY_MS = 6 * 3600 * 1000;
@@ -62,42 +66,62 @@
     return LANG_2TO3[k] || LANG_2TO3[k.substr(0, 2)] || k;
   }
 
-  // option list for the two language settings: None first, then by name
-  var LANG_OPTS = [['none', 'None']].concat(Object.keys(LANG_NAMES).sort(function (a, b) {
-    return LANG_NAMES[a] < LANG_NAMES[b] ? -1 : (LANG_NAMES[a] > LANG_NAMES[b] ? 1 : 0);
-  }).map(function (k) { return [k, LANG_NAMES[k]]; }));
+  var LANG_NAMES_TR = {
+    ara: 'Arapça', eng: 'İngilizce', fre: 'Fransızca', spa: 'İspanyolca', ger: 'Almanca', ita: 'İtalyanca',
+    por: 'Portekizce', tur: 'Türkçe', rus: 'Rusça', hin: 'Hintçe', per: 'Farsça', heb: 'İbranice',
+    dut: 'Felemenkçe', pol: 'Lehçe', swe: 'İsveççe', nor: 'Norveççe', dan: 'Danca', fin: 'Fince',
+    gre: 'Yunanca', rum: 'Rumence', hun: 'Macarca', cze: 'Çekçe', bul: 'Bulgarca', ukr: 'Ukraynaca',
+    chi: 'Çince', jpn: 'Japonca', kor: 'Korece', ind: 'Endonezce', may: 'Malayca', vie: 'Vietnamca',
+    tha: 'Tayca', ben: 'Bengalce', urd: 'Urduca', hrv: 'Hırvatça', srp: 'Sırpça', slv: 'Slovence',
+    alb: 'Arnavutça', bos: 'Boşnakça', mac: 'Makedonca', lit: 'Litvanca', lav: 'Letonca', est: 'Estonca',
+    slo: 'Slovakça', ice: 'İzlandaca', cat: 'Katalanca', baq: 'Baskça', glg: 'Galiçyaca', geo: 'Gürcüce',
+    arm: 'Ermenice', aze: 'Azerice', kaz: 'Kazakça'
+  };
+
+  function langLabel(k) {
+    return (uiLang() === 'tr' && LANG_NAMES_TR[k]) ? LANG_NAMES_TR[k] : (LANG_NAMES[k] || k);
+  }
+
+  function langOpts() {
+    return [['none', T('opt_none')]].concat(Object.keys(LANG_NAMES).sort(function (a, b) {
+      var la = langLabel(a), lb = langLabel(b);
+      return la < lb ? -1 : (la > lb ? 1 : 0);
+    }).map(function (k) { return [k, langLabel(k)]; }));
+  }
 
   // Stremio settings (the app's own settings page, stored in the plugin store)
   // ------------------------------------------------------------------
   var SEEKS = [['5', '5 s'], ['10', '10 s'], ['15', '15 s'], ['20', '20 s'], ['30', '30 s'], ['60', '60 s']];
   var SETTINGS = [
-    { section: 'Interface', key: 'metadata', title: 'Movie and series metadata', def: 'tr', opts: [['tr', 'Türkçe (TMDB)'], ['addons', 'My addons']] },
-    { section: 'Player', key: 'seekBack', title: 'Seek back step', def: '15', opts: SEEKS },
-    { section: 'Player', key: 'seekFwd', title: 'Seek forward step', def: '30', opts: SEEKS },
-    { section: 'Player', key: 'resume', title: 'Resume playback', def: '1', opts: [['1', 'Always'], ['2', 'Ask'], ['0', 'Never']] },
-    { section: 'Subtitles', key: 'subLang', title: 'Preferred subtitles language', def: 'eng', opts: LANG_OPTS },
-    { section: 'Subtitles', key: 'subLang2', title: 'Second preferred subtitles language', def: 'none', opts: LANG_OPTS },
-    { section: 'Subtitles', key: 'subOnly', title: 'Show only preferred languages on subtitles', def: '0', opts: [['0', 'Off'], ['1', 'On']] },
-    { section: 'Streaming', key: 'maxStreams', title: 'Streams shown per addon', def: '60', opts: [['20', '20'], ['40', '40'], ['60', '60'], ['100', '100']] },
-    { section: 'Advanced', key: 'relay', title: 'HTTP relay prefix (only if HTTPS fails)', def: '', text: true },
-    { section: 'Advanced', key: 'manual', title: 'Extra addon manifest URLs', def: '', text: true }
+    { section: 'Interface', key: 'uiLang', title: 'set_uiLang', def: 'tr', opts: [['tr', 'Türkçe'], ['en', 'English']] },
+    { section: 'Interface', key: 'metadata', title: 'set_metadata', def: 'tr', opts: [['tr', 'Türkçe (TMDB)'], ['addons', 'opt_addons']] },
+    { section: 'Player', key: 'seekBack', title: 'set_seekBack', def: '15', opts: SEEKS },
+    { section: 'Player', key: 'seekFwd', title: 'set_seekFwd', def: '30', opts: SEEKS },
+    { section: 'Player', key: 'resume', title: 'set_resume', def: '1', opts: [['1', 'opt_always'], ['2', 'opt_ask'], ['0', 'opt_never']] },
+    { section: 'Subtitles', key: 'subLang', title: 'set_subLang', def: 'tur', langs: true },
+    { section: 'Subtitles', key: 'subLang2', title: 'set_subLang2', def: 'eng', langs: true },
+    { section: 'Subtitles', key: 'subOnly', title: 'set_subOnly', def: '0', opts: [['0', 'opt_off'], ['1', 'opt_on']] },
+    { section: 'Streaming', key: 'maxStreams', title: 'set_maxStreams', def: '60', opts: [['20', '20'], ['40', '40'], ['60', '60'], ['100', '100']] },
+    { section: 'Advanced', key: 'relay', title: 'set_relay', def: '', text: true },
+    { section: 'Advanced', key: 'manual', title: 'set_manual', def: '', text: true }
   ];
 
   // Settings > Buttons info (PS3 pad; on the phone test build the same actions use touch / the on-screen text)
   var BUTTONS = [
-    ['X', 'Select / open'],
-    ['O', 'Back'],
-    ['Triangle', 'Menu'],
-    ['Square', 'Options / info'],
-    ['START', 'Play / pause'],
-    ['L1 / R1', 'Skip'],
-    ['Left / Right', 'Seek (steps set in Player settings)']
+    ['X', 'btn_x'],
+    ['O', 'btn_o'],
+    ['Triangle', 'btn_tri'],
+    ['Square', 'btn_sq'],
+    ['START', 'btn_start'],
+    ['L1 / R1', 'btn_lr'],
+    ['Left / Right', 'btn_seek']
   ];
 
   function settingOf(key) {
     for (var i = 0; i < SETTINGS.length; i++) if (SETTINGS[i].key === key) return SETTINGS[i];
     return null;
   }
+  function optsOf(s) { return (s && s.langs) ? langOpts() : (s && s.opts ? s.opts : []); }
   function cfgGet(key) {
     var s = settingOf(key);
     var v = st['cfg_' + key];
@@ -108,14 +132,42 @@
   var LOG_THIS_SESSION = (st.logArmed === '1');
   st.logArmed = '0';
 
+  function uiLang() { return cfgGet('uiLang') === 'en' ? 'en' : 'tr'; }
+
+  function T(k) {
+    var d = I18N[uiLang()] || I18N.en || {};
+    if (d[k] !== undefined) return d[k];
+    return (I18N.en && I18N.en[k] !== undefined) ? I18N.en[k] : k;
+  }
+
+  function syncUiProps() {
+    if (!prop || !prop.global) return;
+    try {
+      var u = prop.global.stremio.ui;
+      u.navBoard = T('board');
+      u.navDiscover = T('discover');
+      u.navLibrary = T('library');
+      u.navSearch = T('search');
+      u.navAddons = T('addons');
+      u.navSettings = T('settings');
+      u.loginPrompt1 = T('link_1');
+      u.loginPrompt2 = T('link_2');
+      u.gridBrowse = T('grid_hint_discover');
+      u.gridSelect = T('grid_hint_select');
+      u.bufferingPrefix = T('buffering');
+    } catch (ignore) {}
+  }
+
   function cfgSet(key, v) {
     st['cfg_' + key] = String(v);
+    if (key === 'uiLang') syncUiProps();
     if (key === 'manual' || key === 'metadata') {
       _addons = null;
       metaCache = {};
       metaCacheKeys = [];
     }
   }
+  syncUiProps();
   var cfg = { api: 'https://api.strem.io', link: 'https://link.stremio.com' };
   ['relay', 'manual'].forEach(function (k) {
     Object.defineProperty(cfg, k, { get: function () { return cfgGet(k); } });
@@ -132,10 +184,7 @@
   var metaCache = {};
   var metaCacheKeys = [];
 
-  function T(k) {
-    var d = I18N.en || {};
-    return d[k] || k;
-  }
+  // T(k) defined above alongside uiLang() / syncUiProps().
 
   function clean(s) {
     if (s === undefined || s === null) return '';
@@ -386,11 +435,12 @@
   }
 
   function guideText(g) {
-    if (!g) return 'Ebeveyn rehberi bulunamadı';
-    var names = ['Cinsellik ve çıplaklık', 'Şiddet', 'Küfür', 'Madde kullanımı', 'Korku'];
-    var labels = ['Bilinmiyor', 'Yok', 'Hafif', 'Orta', 'Yoğun'];
+    if (!g) return T('guide_missing');
+    var names = T('guide_names');
+    var labels = T('guide_labels');
+    if (!Array.isArray(names) || !Array.isArray(labels)) return T('guide_missing');
     return names.map(function (name, i) {
-      return name + ' · ' + labels[Number(g.levels.charAt(i))];
+      return name + ' · ' + (labels[Number(g.levels.charAt(i))] || labels[0]);
     }).join('     ');
   }
 
@@ -534,8 +584,76 @@
       /\b(?:1080p(?:24|25|30)?|1920\s*[x×]\s*1080)\b/i.test(sep);
   }
 
-  // Row layout: title = release / file name, line under it = codec | Seeds | Size
-  function streamRow(a, s) {
+  function audioLangTagOf(rawBlob) {
+    if (/\uD83C\uDDF9\uD83C\uDDF7|\b(?:t[üu]rk[çc]e|turk(?:ce|ish)|tur|tr[._ -]?dub|dublaj)\b/i.test(rawBlob)) return 'TR';
+    if (/\b(?:dual|multi)\b/i.test(rawBlob)) return 'Multi';
+    return '';
+  }
+
+  function releaseGroupOf(fname, blob) {
+    var ignore = /^(?:X264|H264|AVC|AVC1|WEB|WEBRIP|BLURAY|BDRIP|BRRIP|HDRIP|DVDRIP|AAC|AC3|DTS|DDP|1080P|720P|2160P|MKV|MP4|AVI|PROPER|REPACK|EXTENDED|UNRATED|DD5|AAC2|ENG|TUR)$/i;
+    var base = String(fname || '').replace(/\.[a-z0-9]{2,4}$/i, '');
+    var m = /-([A-Za-z0-9]{2,14})$/.exec(base);
+    if (m && !ignore.test(m[1])) return m[1].toUpperCase();
+    var m2 = /\[([A-Za-z0-9]{2,14})\]/.exec(String(fname || '') + ' ' + String(blob || ''));
+    if (m2 && !ignore.test(m2[1])) return m2[1].toUpperCase();
+    return '';
+  }
+
+  function seriesIdOf(type, id) {
+    if (type === 'series' && seasonEpisodeOf(id)) return String(id).split(':').slice(0, -2).join(':');
+    return String(id || '');
+  }
+
+  function bingeKeyFor(a, fname, blob) {
+    return {
+      addon: clean((a && a.m && (a.m.id || a.m.name)) || ''),
+      group: releaseGroupOf(fname, blob)
+    };
+  }
+
+  function bingeScore(pref, binge) {
+    if (!pref || !binge) return 0;
+    var sc = 0;
+    if (pref.group && binge.group && pref.group === binge.group) sc += 2;
+    if (pref.addon && binge.addon && pref.addon === binge.addon) sc += 1;
+    return sc;
+  }
+
+  function getBingePref(seriesId) {
+    if (!seriesId) return null;
+    try { return JSON.parse(st['binge_' + seriesId] || 'null'); } catch (e) { return null; }
+  }
+
+  function saveBingePref(seriesId, binge, videoId) {
+    if (!seriesId) return;
+    if (binge && (binge.addon || binge.group)) st['binge_' + seriesId] = JSON.stringify(binge);
+    if (videoId) st['lastEp_' + seriesId] = String(videoId);
+  }
+
+  var recentBinge = {};
+  var recentBingeKeys = [];
+  function rememberStreamHint(url, seriesId, binge, videoId) {
+    if (!url || !seriesId) return;
+    if (!recentBinge[url]) recentBingeKeys.push(url);
+    recentBinge[url] = { seriesId: seriesId, binge: binge, videoId: videoId };
+    if (recentBingeKeys.length > 50) delete recentBinge[recentBingeKeys.shift()];
+  }
+  if (videoscrobbler && typeof videoscrobbler.VideoScrobbler === 'function') {
+    try {
+      var vs = new videoscrobbler.VideoScrobbler();
+      vs.onstart = function (data) {
+        var u = data && (data.canonical_url || data.url);
+        var h = u && recentBinge[u];
+        if (h) saveBingePref(h.seriesId, h.binge, h.videoId);
+      };
+    } catch (ignore) {}
+  }
+
+  // Row layout: title = release / file name, line under it = codec | Seeders | Size | Lang | Source
+  function streamRow(a, s, isDirect, bScore) {
+    var rawBlob = [s.name || '', s.title || '', s.description || '', (s.behaviorHints || {}).filename || ''].join('\n');
+    var langTag = audioLangTagOf(rawBlob);
     var nameLines = clean(mapEmoji(s.name || a.m.name)).split(/[\r\n]+/);
     var qual = nameLines.slice(1).join(' ');
     var text = clean(mapEmoji(s.title || s.description || ''));
@@ -551,13 +669,88 @@
     var fname = clean(bh.filename || text.split(/[\r\n]+/)[0] || '');
     if (/^(Seeds|Peers|Size|Src)\b/i.test(fname)) fname = '';
     if (fname.length > 110) fname = fname.substr(0, 107) + '...';
-    var codec = codecOf(fname + ' ' + blob);
-    var info = [];
-    info.push('1080p  •  H.264');
-    if (seeders !== null && !isNaN(seeders)) info.push('Seeders: ' + seeders);
+    var binge = bingeKeyFor(a, fname, blob);
+    var info = ['1080p • H.264'];
+    if (isDirect) info.push(T('direct_badge'));
+    if (seeders !== null && !isNaN(seeders)) info.push(seeders + ' ' + T('seeders_lbl'));
     if (size) info.push(size);
+    if (langTag) info.push(langTag);
+    if (bScore > 0) info.push(T('binge_badge'));
+    info.push(clean(a.m.name));
     var title = (qual ? '[' + qual + '] ' : '') + (fname || oneLine(nameLines[0] || a.m.name));
-    return { title: title, description: info.join('   |   '), seeders: seeders, size: size, codec: codec };
+    return { title: title, description: info.join('   |   '), seeders: seeders, size: size, binge: binge };
+  }
+
+  function streamUrlOf(s, title, se) {
+    if (s.url && /^magnet:/i.test(s.url)) return 'torrent:video:' + s.url;
+    if (s.infoHash) return 'torrent:video:' + magnetOf(s, title, se);
+    if (s.url && /^https?:/i.test(s.url)) return viaRelay(s.url);
+    return null;
+  }
+
+  function collectStreams(type, id, title, se) {
+    var sId = seriesIdOf(type, id);
+    var pref = (type === 'series') ? getBingePref(sId) : null;
+    var live = [], dead = [], seenUrl = {};
+    getAddons().forEach(function (a) {
+      if (!supports(a, 'stream', type, id)) return;
+      var r = fetchJSON(resUrl(a, 'stream', type, id), { cache: 30 });
+      if (!r || !r.streams || !r.streams.length) return;
+      var added = 0;
+      r.streams.forEach(function (s, idx) {
+        if (added >= cfg.maxStreams || !matchesPS3(s)) return;
+        var url = streamUrlOf(s, title, se);
+        if (!url || seenUrl[url]) return;
+        seenUrl[url] = 1;
+        var isTorrent = /^torrent:/.test(url);
+        var isDirect = !isTorrent;
+        var row0 = streamRow(a, s, isDirect, 0);
+        var bScore = bingeScore(pref, row0.binge);
+        var row = bScore > 0 ? streamRow(a, s, isDirect, bScore) : row0;
+        var entry = { a: a, s: s, url: url, isDirect: isDirect, isTorrent: isTorrent,
+                      bScore: bScore, row: row, order: live.length + dead.length + idx * 0.001 };
+        rememberStreamHint(url, sId, row.binge, id);
+        if (isTorrent && row.seeders === 0) dead.push(entry);
+        else live.push(entry);
+        added++;
+      });
+    });
+    var list = live.length ? live : dead;
+    var onlyDead = (!live.length && dead.length > 0);
+    list.sort(function (x, y) {
+      if (x.bScore !== y.bScore) return y.bScore - x.bScore;
+      if (x.isDirect !== y.isDirect) return x.isDirect ? -1 : 1;
+      var sx = (x.row.seeders !== null && !isNaN(x.row.seeders)) ? x.row.seeders : -1;
+      var sy = (y.row.seeders !== null && !isNaN(y.row.seeders)) ? y.row.seeders : -1;
+      if (sx !== sy) return sy - sx;
+      return x.order - y.order;
+    });
+    return { items: list, onlyDead: onlyDead, seriesId: sId };
+  }
+
+  function buildVideoParams(entry, type, id, title, se, m0, subs) {
+    var s = entry.s;
+    var subList = rankSubs(dedupeSubs((s.subtitles && s.subtitles.length ? s.subtitles.map(function (x) {
+      return { title: clean(x.lang || 'sub'), url: x.url, language: x.lang, source: 'stream' };
+    }) : []).concat(subs)));
+    var vp = {
+      title: clean(title),
+      canonicalUrl: entry.url,
+      sources: [{ url: entry.url }],
+      subtitles: subList,
+      no_fs_scan: 1,
+      no_subtitle_scan: 1,
+      ps3mio: { seekBack: cfg.seekBack, seekFwd: cfg.seekFwd, resume: cfg.resume }
+    };
+    if (m0 && m0.logo) vp.logo = img(m0.logo);
+    if (m0 && (m0.background || m0.poster)) vp.backdrop = img(m0.background || m0.poster);
+    if (se) { vp.season = se.season; vp.episode = se.episode; }
+    return vp;
+  }
+
+  function appendErrorActions(pg, retryUrl) {
+    pg.appendItem(retryUrl, 'directory', { title: T('retry') });
+    pg.appendItem(PFX + 'settings', 'directory', { title: T('open_settings') });
   }
 
   function gatherSubs(type, id) {
@@ -798,14 +991,18 @@
     if (icon) node.metadata.icon = posterUrl(icon);
   }
 
-  function writeRow(pg, idx, title, metas, fallbackType) {
+  function writeRow(pg, idx, title, metas, fallbackType, opts) {
     var r = pg.model.rows['r' + idx];
     r.title = title;
     for (var k = 0; k < metas.length; k++) {
       var m = metas[k];
-      nodeItem(r.items['i' + k], PFX + 'meta:' + (m.type || fallbackType) + ':' + enc(imdbId(m)),
-        metaTitle(m), img(m.poster || m.logo));
-      var g = parental(imdbId(m));
+      var mtype = m.type || fallbackType;
+      var id = imdbId(m);
+      var itemUrl = (opts && opts.cw)
+        ? (PFX + 'resume:' + mtype + ':' + enc(id) + ':' + enc(clean(m.name || id)) + (m.videoId ? ':' + enc(m.videoId) : ''))
+        : (PFX + 'meta:' + mtype + ':' + enc(id));
+      nodeItem(r.items['i' + k], itemUrl, metaTitle(m), img(m.poster || m.logo));
+      var g = parental(id);
       if (g && g.warn) r.items['i' + k].metadata.sexWarning = 1;
       if (m.progress > 0) r.items['i' + k].metadata.progress = m.progress;
     }
@@ -856,10 +1053,11 @@
         if (it.type === 'other' || !(s.timeOffset > 0)) return;
         var prog = (s.duration > 0) ? Math.max(0.02, Math.min(1, s.timeOffset / s.duration)) : 0;
         cont.push({ id: it._id, type: it.type, name: it.name, poster: it.poster, progress: prog,
+                    videoId: s.video_id ? String(s.video_id) : '',
                     seen: String(s.lastWatched || it._mtime || '') });
       });
       cont.sort(function (a, b) { return b.seen.localeCompare(a.seen); });
-      if (cont.length) writeRow(pg, n++, T('cw'), cont.slice(0, 60), 'movie');
+      if (cont.length) writeRow(pg, n++, T('cw'), cont.slice(0, 60), 'movie', { cw: true });
     }
     var rows = 0;
     addons.forEach(function (a) {
@@ -1032,8 +1230,56 @@
     });
   });
 
+  function resolveSeriesTarget(id, meta) {
+    var all = (meta && meta.videos) || [];
+    if (!all.length) return null;
+    var regulars = all.filter(function (v) { return parseInt(v.season || 0, 10) > 0; });
+    var ordered = (regulars.length ? regulars : all).slice().sort(function (x, y) {
+      var sx = parseInt(x.season || 0, 10), sy = parseInt(y.season || 0, 10);
+      if (sx !== sy) return sx - sy;
+      return parseInt(x.episode || x.number || 0, 10) - parseInt(y.episode || y.number || 0, 10);
+    });
+    if (!ordered.length) return null;
+    var li = null;
+    if (st.authKey) {
+      var lr = api('datastoreGet', { authKey: st.authKey, collection: 'libraryItem', ids: [id], all: false });
+      li = lr && lr.result && lr.result[0];
+    }
+    var i, ep;
+    if (li && li.state) {
+      var s = li.state;
+      if (s.video_id && s.timeOffset > 0 && (!(s.duration > 0) || (s.timeOffset / s.duration) < 0.9)) {
+        for (i = 0; i < ordered.length; i++) if (ordered[i].id === s.video_id) {
+          ep = ordered[i];
+          return { ep: ep, mode: 'resume', season: parseInt(ep.season || 0, 10), lastWatched: true };
+        }
+      }
+      var isW = s.watched ? watchedFinder(s.watched, all) : null;
+      if (isW) {
+        var lastIdx = -1;
+        for (i = 0; i < ordered.length; i++) {
+          var ai = all.indexOf(ordered[i]);
+          if (ai >= 0 && isW(ai)) lastIdx = i;
+        }
+        if (lastIdx >= 0) {
+          ep = ordered[Math.min(lastIdx + 1, ordered.length - 1)];
+          return { ep: ep, mode: 'next', season: parseInt(ep.season || 0, 10), lastWatched: true };
+        }
+      }
+    }
+    var localLast = st['lastEp_' + id];
+    if (localLast) {
+      for (i = 0; i < ordered.length; i++) if (ordered[i].id === localLast) {
+        ep = ordered[i];
+        return { ep: ep, mode: 'resume', season: parseInt(ep.season || 0, 10), lastWatched: true };
+      }
+    }
+    ep = ordered[0];
+    return { ep: ep, mode: 'next', season: parseInt(ep.season || 0, 10), lastWatched: false };
+  }
+
   // ------------------------------------------------------------------
-  // Detail page -> seasons -> episodes -> streams
+  // Detail page -> auto-play / smart resume -> seasons -> episodes -> streams
   // ------------------------------------------------------------------
   new page.Route('^stremio:meta:([^:]+):(.+)$', function (pg, type, eid) {
     var id = decode(eid);
@@ -1043,11 +1289,17 @@
     pg.loading = false;
     if (!meta) {
       pg.metadata.title = id;
-      pg.appendItem(PFX + 'streams:' + type + ':' + eid + ':' + enc(id), 'directory', { title: T('watch') });
+      pg.appendItem(PFX + 'play:' + type + ':' + eid + ':' + enc(id), 'directory',
+        { title: T('watch_best'), description: T('watch_best_hint') });
+      pg.appendItem(PFX + 'streams:' + type + ':' + eid + ':' + enc(id), 'directory',
+        { title: T('all_sources'), description: T('all_sources_hint') });
       return;
     }
     var name = clean(meta.name || id);
-    if (/^tmdb:/.test(id) && /^tt[0-9]+$/.test(imdbId(meta))) eid = enc(imdbId(meta));
+    if (/^tmdb:/.test(id) && /^tt[0-9]+$/.test(imdbId(meta))) {
+      id = imdbId(meta);
+      eid = enc(id);
+    }
     pg.metadata.title = name;
     if (meta.poster) pg.metadata.icon = posterUrl(img(meta.poster));
     if (meta.logo && !meta.turkish) pg.metadata.logo = img(meta.logo);
@@ -1070,14 +1322,26 @@
 
     var seasons = (type !== 'movie' && meta.videos && meta.videos.length) ? seasonsOf(meta) : null;
     if (!seasons) {
+      pg.appendItem(PFX + 'play:' + type + ':' + eid + ':' + enc(meta.name || id), 'directory',
+        { title: T('watch_best'), description: T('watch_best_hint') });
       pg.appendItem(PFX + 'streams:' + type + ':' + eid + ':' + enc(meta.name || id), 'directory',
-        { title: T('watch') });
+        { title: T('all_sources'), description: T('all_sources_hint') });
       return;
     }
-    seasons.list.forEach(function (s) {
-      pg.appendItem(PFX + 'season:' + type + ':' + eid + ':' + s, 'directory', {
-        title: (s === 0 ? T('special') : T('season') + ' ' + s) + '  (' + seasons.map[s].length + ')'
+    var target = resolveSeriesTarget(id, meta);
+    if (target && target.ep) {
+      var ep = target.ep;
+      var sn = ep.season || 0, en = ep.episode || ep.number || '?';
+      var epLabel = 'S' + sn + 'E' + en + (clean(ep.title || ep.name) ? ' - ' + clean(ep.title || ep.name) : '');
+      pg.appendItem(PFX + 'play:' + type + ':' + enc(ep.id) + ':' + enc(name + ' S' + sn + 'E' + en), 'directory', {
+        title: T(target.mode === 'resume' ? 'resume_ep' : 'next_ep') + ': ' + epLabel,
+        description: T('watch_best_hint')
       });
+    }
+    seasons.list.forEach(function (s) {
+      var md = { title: (s === 0 ? T('special') : T('season') + ' ' + s) + '  (' + seasons.map[s].length + ')' };
+      if (target && target.lastWatched && target.season === s) md.description = T('last_watched_season');
+      pg.appendItem(PFX + 'season:' + type + ':' + eid + ':' + s, 'directory', md);
     });
   });
 
@@ -1112,8 +1376,59 @@
   });
 
   // ------------------------------------------------------------------
-  // Streams
+  // Streams & Direct Playback
   // ------------------------------------------------------------------
+  function launchBestStream(pg, type, id, title, fallbackUrl) {
+    setNav(pg, 'slist', 'board', clean(title));
+    pg.loading = true;
+    var se = (type === 'series') ? seasonEpisodeOf(id) : null;
+    var sId = seriesIdOf(type, id);
+    var m0 = metaCache[type + '|' + sId] || null;
+    var col = collectStreams(type, id, title, se);
+    if (col.items.length && !col.onlyDead) {
+      var best = col.items[0];
+      saveBingePref(col.seriesId, best.row.binge, id);
+      var subs = gatherSubs(type, id);
+      var vp = buildVideoParams(best, type, id, title, se, m0, subs);
+      pg.loading = false;
+      pg.redirect('videoparams:' + JSON.stringify(vp));
+      return true;
+    }
+    pg.loading = false;
+    popup.notify(T('best_source_fallback'), 4);
+    pg.redirect(fallbackUrl);
+    return false;
+  }
+
+  new page.Route('^stremio:play:([^:]+):([^:]+):(.*)$', function (pg, type, eid, etitle) {
+    var id = decode(eid);
+    var title = decode(etitle) || id;
+    launchBestStream(pg, type, id, title, PFX + 'streams:' + type + ':' + eid + ':' + enc(title));
+  });
+
+  new page.Route('^stremio:resume:([^:]+):([^:]+):([^:]*)(?::(.*))?$', function (pg, type, eid, etitle, evid) {
+    var id = decode(eid);
+    var title = decode(etitle) || id;
+    var vidHint = decode(evid || '');
+    var playId = id, playTitle = title;
+    if (type === 'series') {
+      pg.loading = true;
+      var meta = getMeta('series', id);
+      if (meta && meta.videos && meta.videos.length) {
+        var target = resolveSeriesTarget(id, meta);
+        var chosen = target && target.ep;
+        if (vidHint && (!target || target.mode !== 'resume')) {
+          meta.videos.forEach(function (v) { if (v.id === vidHint && !chosen) chosen = v; });
+        }
+        if (chosen) {
+          playId = chosen.id;
+          playTitle = clean(meta.name || title) + ' S' + (chosen.season || 0) + 'E' + (chosen.episode || chosen.number || '?');
+        }
+      }
+    }
+    launchBestStream(pg, type, playId, playTitle, PFX + 'meta:' + type + ':' + eid);
+  });
+
   new page.Route('^stremio:streams:([^:]+):([^:]+):(.*)$', function (pg, type, eid, etitle) {
     var id = decode(eid);
     var title = decode(etitle) || id;
@@ -1124,53 +1439,21 @@
     var se = (type === 'series') ? seasonEpisodeOf(id) : null;
     var baseId = se ? id.split(':').slice(0, -2).join(':') : id;
     var m0 = metaCache[type + '|' + baseId] || null;
-    var total = 0;
+    var col = collectStreams(type, id, title, se);
 
-    function videoItem(url, row, s) {
+    col.items.forEach(function (entry) {
       if (subs === null) subs = gatherSubs(type, id);
-      var subList = rankSubs(dedupeSubs((s.subtitles && s.subtitles.length ? s.subtitles.map(function (x) {
-        return { title: clean(x.lang || 'sub'), url: x.url, language: x.lang, source: 'stream' };
-      }) : []).concat(subs)));
-      var vp = {
-        title: clean(title),
-        canonicalUrl: url,
-        sources: [{ url: url }],
-        subtitles: subList,
-        no_fs_scan: 1,
-        no_subtitle_scan: 1,
-        ps3mio: { seekBack: cfg.seekBack, seekFwd: cfg.seekFwd, resume: cfg.resume }
-      };
-      if (m0 && m0.logo) vp.logo = img(m0.logo);
-      if (m0 && (m0.background || m0.poster)) vp.backdrop = img(m0.background || m0.poster);
-      if (se) { vp.season = se.season; vp.episode = se.episode; }
+      var vp = buildVideoParams(entry, type, id, title, se, m0, subs);
       pg.appendItem('videoparams:' + JSON.stringify(vp), 'video',
-        { title: row.title, description: row.description });
-    }
-
-    getAddons().forEach(function (a) {
-      if (!supports(a, 'stream', type, id)) return;
-      var r = fetchJSON(resUrl(a, 'stream', type, id), { cache: 30 });
-      if (!r || !r.streams || !r.streams.length) return;
-      var added = 0;
-      r.streams.forEach(function (s) {
-        if (added >= cfg.maxStreams || !matchesPS3(s)) return;
-        var row = streamRow(a, s);
-        var url = null;
-        if (s.url && /^magnet:/i.test(s.url)) {
-          url = 'torrent:video:' + s.url;
-        } else if (s.infoHash) {
-          url = 'torrent:video:' + magnetOf(s, title, se);
-        } else if (s.url && /^https?:/i.test(s.url)) {
-          url = viaRelay(s.url);
-        }
-        if (!url) return;
-        if (!added) pg.appendPassiveItem('separator', '', { title: clean(a.m.name) });
-        videoItem(url, row, s);
-        added++; total++;
-      });
+        { title: entry.row.title, description: entry.row.description });
     });
     pg.loading = false;
-    if (!total) pg.metadata.notice = 'No matching streams. Only 1080p H.264 / AVC is shown.';
+    if (!col.items.length) {
+      pg.metadata.notice = T('no_streams_ps3');
+      appendErrorActions(pg, PFX + 'streams:' + type + ':' + eid + ':' + enc(title));
+    } else if (col.onlyDead) {
+      pg.metadata.notice = T('no_zero_seed_only');
+    }
   });
 
   // ------------------------------------------------------------------
@@ -1197,7 +1480,8 @@
   function valueLabel(s) {
     var v = cfgGet(s.key);
     if (s.text) return v ? v : '-';
-    for (var i = 0; i < s.opts.length; i++) if (s.opts[i][0] === v) return s.opts[i][1];
+    var list = optsOf(s);
+    for (var i = 0; i < list.length; i++) if (list[i][0] === v) return T(list[i][1]);
     return v;
   }
 
@@ -1217,24 +1501,25 @@
         sec = s.section;
         pg.appendPassiveItem('separator', '', { title: T(sec) });
       }
-      var longList = !s.text && s.opts && s.opts.length > 6;
+      var opts = optsOf(s);
+      var longList = !s.text && opts.length > 6;
       pg.appendItem(PFX + (longList ? 'pick:' : 'cfg:') + s.key, 'directory', { title: T(s.title) + ':   ' + valueLabel(s) });
     });
     if (PLATFORM === 'android') {
-      pg.appendItem(PFX + 'settings', 'directory', { title: 'Log:   always on in this test build', description: 'The log is saved in Download/ps3mio/log.txt' });
+      pg.appendItem(PFX + 'settings', 'directory', { title: T('log_android_t'), description: T('log_android_d') });
     } else if (LOG_THIS_SESSION) {
-      pg.appendItem(PFX + 'settings', 'directory', { title: 'Log:   ON for this session', description: 'The log will be disabled after you exit the app again.' });
+      pg.appendItem(PFX + 'settings', 'directory', { title: T('log_on_t'), description: T('log_on_d') });
     } else {
-      pg.appendItem(PFX + 'logon', 'directory', { title: 'Enable log', description: 'Pressing Enable log exits the app. When you open it again the log is enabled.' });
+      pg.appendItem(PFX + 'logon', 'directory', { title: T('log_off_t'), description: T('log_off_d') });
     }
     pg.appendPassiveItem('separator', '', { title: T('Buttons info') });
     BUTTONS.forEach(function (b) {
-      pg.appendItem(PFX + 'settings', 'directory', { title: b[0], description: b[1] });
+      pg.appendItem(PFX + 'settings', 'directory', { title: b[0], description: T(b[1]) });
     });
     pg.appendPassiveItem('separator', '', { title: T('Info') });
-    pg.appendItem(PFX + 'settings', 'directory', { title: 'Stremio ' + VERSION + '  -  Community build' });
-    pg.appendItem(PFX + 'settings', 'directory', { title: 'TMDB Türkçe  •  ElfHosted', description: 'This product uses the TMDB API but is not endorsed or certified by TMDB.' });
-    pg.appendItem(PFX + 'settings', 'directory', { title: 'Ebeveyn rehberi  •  2023', description: 'IMDb Parental Guide / Barry Haworth. S = Orta veya Yoğun. No badge can also mean missing data.' });
+    pg.appendItem(PFX + 'settings', 'directory', { title: 'Stremio ' + VERSION + '  -  ' + T('info_build') });
+    pg.appendItem(PFX + 'settings', 'directory', { title: 'TMDB Türkçe  •  ElfHosted', description: T('info_tmdb') });
+    pg.appendItem(PFX + 'settings', 'directory', { title: T('info_guide_t'), description: T('info_guide_d') });
     pg.appendItem(PFX + 'settings', 'directory', { title: 'made by Akram AHED   |   Github: akram-vzx' });
   });
 
@@ -1246,15 +1531,16 @@
         var r = popup.textDialog(T(s.title) + ':', true, true);
         if (r && !r.rejected && typeof r.input === 'string') cfgSet(key, r.input);
       } else {
+        var opts = optsOf(s);
         var cur = cfgGet(key), idx = -1;
-        for (var i = 0; i < s.opts.length; i++) if (s.opts[i][0] === cur) idx = i;
-        cfgSet(key, s.opts[(idx + 1) % s.opts.length][0]);
+        for (var i = 0; i < opts.length; i++) if (opts[i][0] === cur) idx = i;
+        cfgSet(key, opts[(idx + 1) % opts.length][0]);
       }
     }
     pg.redirect(PFX + 'settings');
   });
 
-  // Enable log: arm the one-shot flag, show "Exiting app" and let the engine (m7io:logon) quit
+  // Enable log: arm the one-shot flag, show exit notice and let the engine (m7io:logon) quit
   new page.Route('^stremio:logon$', function (pg) {
     setNav(pg, 'slist', 'settings', T('settings'));
     if (PLATFORM === 'android' || LOG_THIS_SESSION) {
@@ -1262,7 +1548,7 @@
       return;
     }
     st.logArmed = '1';
-    popup.notify('Exiting app... The log will be enabled when you open the app again.', 4);
+    popup.notify(T('log_exit'), 4);
     pg.redirect('m7io:logon');
   });
 
@@ -1270,12 +1556,13 @@
   new page.Route('^stremio:pick:(.+)$', function (pg, key) {
     setNav(pg, 'slist', 'settings', T('settings'));
     var s = settingOf(key);
-    if (!s || !s.opts) { pg.redirect(PFX + 'settings'); return; }
+    var opts = optsOf(s);
+    if (!s || !opts.length) { pg.redirect(PFX + 'settings'); return; }
     var cur = cfgGet(key);
     pg.metadata.title = T(s.title);
     pg.appendPassiveItem('separator', '', { title: T(s.title) });
-    s.opts.forEach(function (o) {
-      pg.appendItem(PFX + 'pickset:' + key + ':' + o[0], 'directory', { title: (o[0] === cur ? '>  ' : '') + o[1], description: o[0] === cur ? 'current' : '' });
+    opts.forEach(function (o) {
+      pg.appendItem(PFX + 'pickset:' + key + ':' + o[0], 'directory', { title: (o[0] === cur ? '>  ' : '') + T(o[1]), description: o[0] === cur ? T('current') : '' });
     });
   });
 
@@ -1325,7 +1612,7 @@
       pg.metadata.notice = T('link_fail') + (lastErr ? ' - ' + lastErr : '');
       return;
     }
-    pg.metadata.reset = 'Reset in 2:00';
+    pg.metadata.reset = T('reset_in') + ' 2:00';
 
     function poll() {
       if (sid !== loginSession || Date.now() - started > 900000) return;
@@ -1345,7 +1632,7 @@
       if (sid !== loginSession || Date.now() - started > 900000) return;
       var left = Math.max(0, Math.round((expireAt - Date.now()) / 1000));
       if (left === 0 && newCode()) left = 120;
-      pg.metadata.reset = 'Reset in ' + Math.floor(left / 60) + ':' + (left % 60 < 10 ? '0' : '') + (left % 60);
+      pg.metadata.reset = T('reset_in') + ' ' + Math.floor(left / 60) + ':' + (left % 60 < 10 ? '0' : '') + (left % 60);
       setTimeout(tick, 1000);
     }
 

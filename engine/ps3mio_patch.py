@@ -405,7 +405,7 @@ if skin_dir:
         if v is not None and "splashTitle" not in v:
             old = "$self.model.loading = $self.media.loading;"
             if old in v:
-                v = v.replace(old, old + "\n$self.model.splashTitle = $self.media.metadata.title;\n$self.model.logo = $self.media.metadata.logo;\n$self.model.backdrop = $self.media.metadata.backdrop;\n$self.model.pct = clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1);\n$self.model.pctLoad = clamp(select(clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1) > (select($self.model.io.peers > 0, 0.01, 0) + select($self.model.io.dlkb > 0, 0.24 * clamp($self.model.io.dlkb / 6000, 0, 1), 0)), clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 10, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1), (select($self.model.io.peers > 0, 0.01, 0) + select($self.model.io.dlkb > 0, 0.24 * clamp($self.model.io.dlkb / 6000, 0, 1), 0))), 0, 1);", 1)
+                v = v.replace(old, old + "\n$self.model.splashTitle = $self.media.metadata.title;\n$self.model.logo = $self.media.metadata.logo;\n$self.model.backdrop = $self.media.metadata.backdrop;\n$self.model.pct = clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 5 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 5, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1);\n$self.model.pctLoad = clamp(select(clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 5 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 5, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1) > (select($self.model.io.peers > 0, 0.01, 0) + select($self.model.io.dlkb > 0, 0.24 * clamp($self.model.io.dlkb / 6000, 0, 1), 0)), clamp(select(select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 5 > select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0), select(isVoid($self.media.buffer.delay), 0, $self.media.buffer.delay) / 5, select($self.media.buffer.limit > 0, $self.media.buffer.current / ($self.media.buffer.limit * 0.75), 0)), 0, 1), (select($self.model.io.peers > 0, 0.01, 0) + select($self.model.io.dlkb > 0, 0.24 * clamp($self.model.io.dlkb / 6000, 0, 1), 0))), 0, 1);", 1)
                 wr("glwskins/flat/pages/video.view", v)
             else:
                 warn("video.view: loading assignment not found (no splash)")
@@ -1179,8 +1179,8 @@ if fonts_dir and os.path.isdir(fonts_dir):
 elif plugin_dir:
     warn("fonts folder not found - fonts not bundled")
 
-# ---- 13. buffering: pre-buffer 10 s before playing and after every stall -------------------
-PREBUF = "10 * 1000000"   # microseconds of media that must be queued before playback (re)starts
+# ---- 13. buffering: pre-buffer 5 s before playing and after every stall -------------------
+PREBUF = "5 * 1000000"   # microseconds of media that must be queued before playback (re)starts
 s = rd("src/media/media.c")
 if s is not None and "ps3mio" not in s:
     ok = True
@@ -1220,7 +1220,7 @@ mp_underrun(media_pipe_t *mp)
         ok = False
     if ok:
         wr("src/media/media.c", s)
-        print("ok  media.c: pre-buffering enabled for video (10 s)")
+        print("ok  media.c: pre-buffering enabled for video (5 s)")
     else:
         warn("media.c: mp_configure / mp_underrun markers not found (no pre-buffering)")
 
@@ -1668,7 +1668,7 @@ if platform == "ps3":
     source = rd(path)
     if not source or source.count("01.00") != 2:
         sys.exit("Unexpected base PARAM.SFO version")
-    wr(path, source.replace("01.00", "01.02"))
+    wr(path, source.replace("01.00", "01.03"))
 
 pj = os.path.join(root, "res", "stremio", "stremio.js")
 if os.path.exists(pj):

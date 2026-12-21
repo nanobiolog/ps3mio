@@ -98,7 +98,7 @@ jobs:
           echo "--- ntfs lines in config.h and fileaccess.c"; grep -n -i "ntfs" src/config.h src/fileaccess/fileaccess.c || true
 
       - name: Lay out XMB icon
-        run: convert engine/icons/ic_launcher_xhdpi.png -background none -gravity center -extent 320x176 PNG32:xmb.png
+        run: python3 engine/tools/make-xmb-icon.py engine/icons/ic_launcher_xhdpi.png xmb.png
 
       - name: Build
         working-directory: next
@@ -107,13 +107,13 @@ jobs:
       - name: Collect
         run: |
           mkdir -p out
-          cp next/build/Stremio-????????_??????.pkg out/Stremio-0.9.8.pkg
+          cp next/build/Stremio-????????_??????.pkg out/Stremio-0.9.9.pkg
           cp next/build/PARAM.SFO out/
           cmp next/build/pkg/ICON0.PNG xmb.png
           cp xmb.png out/ICON0.PNG
           test -s next/build/pkg/USRDIR/EBOOT.BIN
           cd out
-          sha256sum Stremio-0.9.8.pkg > SHA256SUMS
+          sha256sum Stremio-0.9.9.pkg > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:

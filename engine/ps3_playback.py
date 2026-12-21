@@ -40,10 +40,42 @@ def apply(root):
         hts_mutex_unlock(&vdd->mtx);
         TRACE(TRACE_ERROR, "VDEC", "Cell decoder timeout, returning to XMB");
         exit(1);''')
-    patch('src/video/video_settings.c', 'SETTING_VALUE(48)', 'SETTING_VALUE(12)')
-    patch('src/arch/ps3/ps3_main.c', 'gconf.max_video_buffer_size = 64;', 'gconf.max_video_buffer_size = 16;')
+    patch('src/arch/ps3/ps3_tlsf.c', '''  int size = MB(96);
+
+  /* Attempt primary 96MB allocation, leaving 100MB+ for hardware video decoding */
+  s32 r = sysMemoryAllocate(size, SYS_MEMORY_PAGE_SIZE_1M, &addr);
+  if(r != 0) {
+    size = MB(80);
+    r = sysMemoryAllocate(size, SYS_MEMORY_PAGE_SIZE_1M, &addr);
+  }''', '''  /* Leave ~136 MB for EBOOT, Cell VDEC (58 MB), RSX and thread stacks under HEN. */
+  int size = MB(72);
+
+  s32 r = sysMemoryAllocate(size, SYS_MEMORY_PAGE_SIZE_1M, &addr);''')
+    patch('src/arch/ps3/ps3_threads.c', 'prio, 524288, flags, (char *)name);', 'prio, 262144, flags, (char *)name);')
+    patch('src/fileaccess/fa_buffer.c', '''    bf->bf_min_request = mflags & FA_BUFFERED_BIG ? 256 * 1024 : 64 * 1024;
+  /* Keep FA_BUFFERED_SMALL at 256 KB (4x 64 KB chunks) to avoid LV2 halloc() OOM panics on PS3 */
+  bf->bf_mem_size = (mflags & FA_BUFFERED_BIG) ? (1024 * 1024) : (256 * 1024);''', '''    bf->bf_min_request = mflags & FA_BUFFERED_BIG ? 128 * 1024 : 32 * 1024;
+  bf->bf_mem_size = (mflags & FA_BUFFERED_BIG) ? (512 * 1024) : (128 * 1024);''')
+    patch('src/backend/bittorrent/torrent.c', '''    if(to->to_active_pieces_mem <= 32 * 1024 * 1024)
+      break;''', '''    if(to->to_active_pieces_mem <= 8 * 1024 * 1024)
+      break;''')
+    patch('src/backend/bittorrent/torrent.c', '''    if(LIST_FIRST(&tp->tp_sendreqs) != NULL &&
+       to->to_active_pieces_mem <= 64 * 1024 * 1024)
+      continue;''', '''    if(LIST_FIRST(&tp->tp_sendreqs) != NULL &&
+       to->to_active_pieces_mem <= 12 * 1024 * 1024)
+      continue;''')
+    patch('src/backend/bittorrent/torrent.c', '''  btg.btg_max_peers_global = 60;
+  btg.btg_max_peers_torrent = 50;''', '''  btg.btg_max_peers_global = 24;
+  btg.btg_max_peers_torrent = 20;''')
+    patch('src/ui/glw/glw_texture_loader.c', '''  gr->gr_tex_stash[0].limit = 16 * 1024 * 1024;
+  gr->gr_tex_stash[1].limit = 16 * 1024 * 1024;''', '''  gr->gr_tex_stash[0].limit = 8 * 1024 * 1024;
+  gr->gr_tex_stash[1].limit = 8 * 1024 * 1024;''')
+    patch('src/video/video_settings.c', '''                 SETTING_VALUE(48),
+                 SETTING_RANGE(16, gconf.max_video_buffer_size ?: 128),''', '''                 SETTING_VALUE(6),
+                 SETTING_RANGE(4, gconf.max_video_buffer_size ?: 128),''')
+    patch('src/arch/ps3/ps3_main.c', 'gconf.max_video_buffer_size = 64;', 'gconf.max_video_buffer_size = 8;')
     patch('src/media/media.c', 'mp->mp_buffer_limit = video_settings.video_buffer_size * 1024 * 1024;',
-          'mp->mp_buffer_limit = (video_settings.video_buffer_size > 16 ? 16 : video_settings.video_buffer_size) * 1024 * 1024;')
+          'mp->mp_buffer_limit = (video_settings.video_buffer_size > 8 ? 8 : (video_settings.video_buffer_size < 4 ? 4 : video_settings.video_buffer_size)) * 1024 * 1024;')
     # Preload last at priority zero, ahead of the system fonts and Arabic fallback.
     patch('src/arch/ps3/ps3_main.c', '  preload_fonts();', '''  preload_fonts();
   freetype_load_default_font("bundle://glwskins/flat/fonts/RobotoCondensed-Regular.ttf", 0);''')
