@@ -32,15 +32,37 @@
   </p>
 </div>
 
-## PS3 update 0.9.7
+## PS3 update 0.9.8
 
-The XMB shows **Stremio**. This unofficial update uses the same title ID as ps3mio, `PS3M00001`, and raises the package version from `01.00` to `01.01`. Leave the existing installation in place.
+The XMB shows **Stremio**. This unofficial update uses the same title ID as ps3mio, `PS3M00001`, and raises the package version to `01.02`. Leave the existing installation in place.
 
-1. Copy `Stremio-0.9.7.pkg` to `/dev_hdd0/packages/`.
+1. Copy `Stremio-0.9.8.pkg` to `/dev_hdd0/packages/`.
 2. Open **Game → Package Manager → Install Package Files → PS3 System Storage** and select the package.
 3. Open **Stremio** and select **Discover**. Use Left and Right to choose a filter and X to cycle it. Press Down to browse the posters and X to open a title. Press Up from the first row to return to the filters.
 
 Discover and Library use six columns on widescreen displays and four on 4:3 displays. The interface fills the PS3 output. Movies keep their original aspect ratio.
+
+### Playback
+
+Only sources labeled both 1080p and H.264, x264 or AVC are shown. Unlabeled streams are hidden. The PS3 player checks the actual video again before playback and blocks incompatible codecs, profiles, interlaced video and frame rates over 30 fps. Encodes cropped from 1920×1080 for widescreen movies can still play. The default video buffer is 12 MiB with a 16 MiB ceiling. On a Cell video decoder timeout the app attempts to return to XMB. These precautions cannot guarantee recovery from a console lockup.
+
+### Turkish metadata and subtitles
+
+The [TMDB community addon](https://tmdb.elfhosted.com/) supplies Turkish movies and series, with existing addons as fallback. No personal API key is included. Select **Settings → Interface → Movie and series metadata → My addons** to disable this source. The default subtitle font includes Turkish letters. Styled subtitles with their own fonts may look different.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+### Optional offline parental guide
+
+The orange **S** badge indicates Moderate or Severe in the IMDb Sex & Nudity category. Missing data also results in no badge. Details show five categories and the country of the certificate where available. This historical snapshot has limited coverage of titles released after 2022.
+
+To build your own local index, download [Barry Haworth’s 2023 dataset](https://www.kaggle.com/datasets/barryhaworth/imdb-parental-guide) and run the converter against the ZIP.
+
+```sh
+python3 engine/tools/parent_guide.py /path/to/archive.zip parents-2023.dat
+```
+
+Quit Stremio and place `parents-2023.dat` in `/dev_hdd0/game/PS3M00001/USRDIR/settings/plugins/stremio/`. The app creates this folder on first use. The GitHub build contains no guide dataset.
 
 <!-- TABLE OF CONTENTS -->
 <details>
@@ -96,7 +118,7 @@ as one project.
 
 ### Builds
 
-Open the [PS3 workflow](https://github.com/nanobiolog/ps3mio/actions/workflows/engine-ps3.yml) and download the **Stremio-PS3** artifact from a successful run. It contains the package, `SHA256SUMS`, and the package metadata in `PARAM.SFO`. After extraction, run `shasum -a 256 -c SHA256SUMS` in that folder on macOS.
+Open the [PS3 workflow](https://github.com/nanobiolog/ps3mio/actions/workflows/engine-ps3.yml) and download the **Stremio-PS3** artifact from a successful run. It contains the package, `SHA256SUMS`, `ICON0.PNG` and the package metadata in `PARAM.SFO`. After extraction, run `shasum -a 256 -c SHA256SUMS` in that folder on macOS.
 
 The workflow builds a pinned revision of [PS3-Movian-Next](https://github.com/Cruslan/PS3-Movian-Next/tree/8725d885974269808401407debf9a7fff24d77d5). It runs on PS3 source changes and can also be started manually. To test the plugin locally, run the following commands from the repository root.
 
