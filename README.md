@@ -18,19 +18,29 @@
     <img src="docs/images/logo.png" alt="ps3mio logo" width="200" height="200">
   </a>
 
-  <h3 align="center">ps3mio</h3>
+  <h3 align="center">Stremio for PS3</h3>
 
   <p align="center">
-    Stremio for the PlayStation 3 (and Android, for testing).
+    Community fork of <a href="https://github.com/akram-vzx/ps3mio">ps3mio</a> by Akram AHED.
     <br />
     <br />
-    <a href="https://github.com/akram-vzx/ps3mio/actions">Builds</a>
+    <a href="https://github.com/nanobiolog/ps3mio/actions/workflows/engine-ps3.yml">Builds</a>
     &middot;
     <a href="https://github.com/akram-vzx/ps3mio/issues">Report Bug</a>
     &middot;
     <a href="https://github.com/akram-vzx/ps3mio/issues">Request Feature</a>
   </p>
 </div>
+
+## PS3 update 0.9.7
+
+The XMB shows **Stremio**. This unofficial update uses the same title ID as ps3mio, `PS3M00001`, and raises the package version from `01.00` to `01.01`. Leave the existing installation in place.
+
+1. Copy `Stremio-0.9.7.pkg` to `/dev_hdd0/packages/`.
+2. Open **Game → Package Manager → Install Package Files → PS3 System Storage** and select the package.
+3. Open **Stremio** and select **Discover**. Use Left and Right to choose a filter and X to cycle it. Press Down to browse the posters and X to open a title. Press Up from the first row to return to the filters.
+
+Discover and Library use six columns on widescreen displays and four on 4:3 displays. The interface fills the PS3 output. Movies keep their original aspect ratio.
 
 <!-- TABLE OF CONTENTS -->
 <details>
@@ -86,14 +96,14 @@ as one project.
 
 ### Builds
 
-The PS3 packages are published under **Releases**. The Android APK is not a release: it is an artifact of the Android workflow in the **Actions** tab.
+Open the [PS3 workflow](https://github.com/nanobiolog/ps3mio/actions/workflows/engine-ps3.yml) and download the **Stremio-PS3** artifact from a successful run. It contains the package, `SHA256SUMS`, and the package metadata in `PARAM.SFO`. After extraction, run `shasum -a 256 -c SHA256SUMS` in that folder on macOS.
 
-| Workflow | Output | When it runs |
-|---|---|---|
-| Engine - Android APK | `ps3mio-engine.apk` | Automatically on every push that touches `engine/` |
-| Engine - PS3 PKG | `ps3mio.pkg`, published as a [Release](https://github.com/akram-vzx/ps3mio/releases) named in `engine/RELEASE` | Automatically on every push that touches `engine/` (a release that already exists is left alone) |
+The workflow builds a pinned revision of [PS3-Movian-Next](https://github.com/Cruslan/PS3-Movian-Next/tree/8725d885974269808401407debf9a7fff24d77d5). It runs on PS3 source changes and can also be started manually. To test the plugin locally, run the following commands from the repository root.
 
-The Android build is the same engine, player and interface as the PS3 build, so it is used to test changes quickly.
+```sh
+node engine/tools/build.js
+node engine/test/mock-test.js
+```
 
 ### Project layout
 
